@@ -46,7 +46,14 @@ class ListScreenTest {
         add("Buy milk")
         assertTrue("newest on top", top("Buy milk") < top("Call the dentist"))
 
+        // A ticked-off to-do is hidden, with no sign of a finished section...
         rule.onNodeWithContentDescription("Tick off: Call the dentist").performClick()
+        rule.waitForIdle()
+        assertTrue(rule.onAllNodesWithTextCount("Call the dentist") == 0)
+        assertTrue(rule.onAllNodesWithTextCount("Finished (1)") == 0)
+
+        // ...until the person turns finished tasks on from the menu.
+        showFinished()
         rule.onNodeWithText("Finished (1)").assertIsDisplayed()
         assertTrue("finished goes below the open ones", top("Call the dentist") > top("Water the plants"))
 
@@ -75,10 +82,16 @@ class ListScreenTest {
         rule.waitForIdle()
         rule.onNodeWithText("Buy milk and eggs").assertIsDisplayed()
 
-        // Folding away the finished section hides its to-dos.
-        rule.onNodeWithText("Finished (1)").performClick()
-        rule.waitForIdle()
+        // Turning the switch off hides them again.
+        showFinished()
         assertTrue(rule.onAllNodesWithTextCount("Call the dentist") == 0)
+    }
+
+    /** Flips "Show finished tasks" in the menu. */
+    private fun showFinished() {
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Show finished tasks").performClick()
+        rule.waitForIdle()
     }
 
     private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTextCount(text: String) =

@@ -23,11 +23,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -58,7 +59,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -74,7 +74,10 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -99,7 +102,9 @@ private const val ALL_CLEAR = "all-clear"
 fun ListScreen(vm: ListViewModel) {
     val list by vm.list.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
-    var showFinished by rememberSaveable { mutableStateOf(true) }
+    // Finished to-dos start hidden each time the app opens, until the person turns them on.
+    var showFinished by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editingText by rememberSaveable { mutableStateOf("") }
     val snackbar = remember { SnackbarHostState() }
@@ -134,6 +139,27 @@ fun ListScreen(vm: ListViewModel) {
         topBar = {
             LargeTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
+                actions = {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options))
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.show_finished)) },
+                                leadingIcon = { Checkbox(checked = showFinished, onCheckedChange = null) },
+                                onClick = {
+                                    showFinished = !showFinished
+                                    menuOpen = false
+                                },
+                                modifier = Modifier.semantics {
+                                    role = Role.Checkbox
+                                    toggleableState = ToggleableState(showFinished)
+                                },
+                            )
+                        }
+                    }
+                },
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -232,32 +258,25 @@ fun ListScreen(vm: ListViewModel) {
                         }
                     }
                 }
-                if (list.finished.isNotEmpty()) {
+                if (showFinished && list.finished.isNotEmpty()) {
                     item(key = FINISHED_HEADER) {
-                        FinishedHeader(
-                            count = list.finished.size,
-                            expanded = showFinished,
-                            onToggle = { showFinished = !showFinished },
-                            modifier = Modifier.animateItem(),
-                        )
+                        FinishedHeader(count = list.finished.size, modifier = Modifier.animateItem())
                     }
-                    if (showFinished) {
-                        items(list.finished, key = { "finished-${it.id}" }) { todo ->
-                            val deleteLabel = stringResource(R.string.delete)
-                            Box(Modifier.animateItem()) {
-                                SwipeToDelete(onDelete = { delete(todo.id) }) {
-                                    TodoRow(
-                                        todo = todo,
-                                        isDragging = false,
-                                        onFinished = { vm.setFinished(todo.id, it) },
-                                        onEdit = {
-                                            editingId = todo.id
-                                            editingText = todo.text
-                                        },
-                                        actions = listOf(CustomAccessibilityAction(deleteLabel) { delete(todo.id); true }),
-                                        dragHandle = null,
-                                    )
-                                }
+                    items(list.finished, key = { "finished-${it.id}" }) { todo ->
+                        val deleteLabel = stringResource(R.string.delete)
+                        Box(Modifier.animateItem()) {
+                            SwipeToDelete(onDelete = { delete(todo.id) }) {
+                                TodoRow(
+                                    todo = todo,
+                                    isDragging = false,
+                                    onFinished = { vm.setFinished(todo.id, it) },
+                                    onEdit = {
+                                        editingId = todo.id
+                                        editingText = todo.text
+                                    },
+                                    actions = listOf(CustomAccessibilityAction(deleteLabel) { delete(todo.id); true }),
+                                    dragHandle = null,
+                                )
                             }
                         }
                     }
@@ -308,32 +327,16 @@ private fun EmptyList(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun FinishedHeader(count: Int, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
-    val state = stringResource(if (expanded) R.string.shown else R.string.hidden)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+private fun FinishedHeader(count: Int, modifier: Modifier = Modifier) {
+    Text(
+        pluralStringResource(R.plurals.finished_count, count, count),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClickLabel = stringResource(if (expanded) R.string.hide else R.string.show)) { onToggle() }
-            .padding(vertical = 12.dp, horizontal = 4.dp)
-            .semantics(mergeDescendants = true) {
-                heading()
-                stateDescription = state
-            },
-    ) {
-        Text(
-            pluralStringResource(R.plurals.finished_count, count, count),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+            .padding(top = 16.dp, bottom = 4.dp, start = 4.dp, end = 4.dp)
+            .semantics { heading() },
+    )
 }
 
 @Composable

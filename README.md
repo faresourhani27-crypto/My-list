@@ -5,8 +5,9 @@ A simple to-do list for Android phones. Everything stays on your phone: no accou
 ## What it does
 
 - **Add** a to-do with the **+** button.
-- **Tick it off** with its checkbox. It moves into **Finished**, a section you can fold away by
-  tapping its heading. Untick it to bring it back to the top of your list.
+- **Tick it off** with its checkbox and it disappears from your list. To see finished to-dos,
+  turn on **Show finished tasks** in the **⋮** menu. They start hidden again each time you open the
+  app. Untick one to bring it back to the top of your list.
 - **Edit** a to-do by tapping its text.
 - **Delete** a to-do by swiping it left or right, or from its edit sheet. **Undo** brings it back
   to where it was.
