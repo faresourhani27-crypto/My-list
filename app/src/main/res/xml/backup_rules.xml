@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own phone backup may keep the list, so it comes back after a reinstall or on a new phone. -->
+<full-backup-content>
+    <include domain="file" path="todos.json" />
+</full-backup-content>
