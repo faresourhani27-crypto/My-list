@@ -1,6 +1,33 @@
 package app.mylist.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Surface
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.text.input.TextFieldValue.Companion.Saver as TextFieldValueSaver
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +43,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -35,7 +63,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -47,11 +74,13 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -107,6 +136,13 @@ fun ListScreen(vm: ListViewModel) {
     var menuOpen by remember { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editingText by rememberSaveable { mutableStateOf("") }
+    // Counts sheet openings, so each one starts with fresh text.
+    var sheetSession by rememberSaveable { mutableIntStateOf(0) }
+    fun openSheet(id: Long, text: String) {
+        sheetSession++
+        editingId = id
+        editingText = text
+    }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -134,171 +170,161 @@ fun ListScreen(vm: ListViewModel) {
         }
     }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            LargeTopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = {
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options))
-                        }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.show_finished)) },
-                                leadingIcon = { Checkbox(checked = showFinished, onCheckedChange = null) },
-                                onClick = {
-                                    showFinished = !showFinished
-                                    menuOpen = false
-                                },
-                                modifier = Modifier.semantics {
-                                    role = Role.Checkbox
-                                    toggleableState = ToggleableState(showFinished)
-                                },
-                            )
-                        }
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = {
-                editingId = NEW_TODO
-                editingText = ""
-            }) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_todo))
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            if (saveFailed) {
-                Text(
-                    stringResource(R.string.save_failed),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.errorContainer)
-                        .padding(16.dp)
-                        .semantics { liveRegion = LiveRegionMode.Assertive },
-                )
-            }
-            if (list.open.isEmpty() && list.finished.isEmpty()) {
-                EmptyList(Modifier.weight(1f))
-                return@Column
-            }
-            LazyColumn(
-                state = lazyListState,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                if (list.open.isEmpty()) {
-                    item(key = ALL_CLEAR) {
-                        Text(
-                            stringResource(R.string.all_done),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 16.dp).animateItem(),
-                        )
-                    }
-                }
-                items(list.open, key = { it.id }) { todo ->
-                    ReorderableItem(reorderState, key = todo.id) { isDragging ->
-                        val position = list.open.indexOfFirst { it.id == todo.id }
-                        val moveUp = stringResource(R.string.move_up)
-                        val moveDown = stringResource(R.string.move_down)
-                        val deleteLabel = stringResource(R.string.delete)
-                        val actions = buildList {
-                            if (position > 0) add(CustomAccessibilityAction(moveUp) { vm.nudge(todo.id, -1); true })
-                            if (position < list.open.lastIndex) {
-                                add(CustomAccessibilityAction(moveDown) { vm.nudge(todo.id, 1); true })
+    val sheetOpen = editingId != null
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                // While the sheet is open, screen readers only see the sheet.
+                .then(if (sheetOpen) Modifier.clearAndSetSemantics {} else Modifier),
+            topBar = {
+                LargeTopAppBar(
+                    title = { Text(stringResource(R.string.app_name)) },
+                    actions = {
+                        Box {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_options))
                             }
-                            add(CustomAccessibilityAction(deleteLabel) { delete(todo.id); true })
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.show_finished)) },
+                                    leadingIcon = { Checkbox(checked = showFinished, onCheckedChange = null) },
+                                    onClick = {
+                                        showFinished = !showFinished
+                                        menuOpen = false
+                                    },
+                                    modifier = Modifier.semantics {
+                                        role = Role.Checkbox
+                                        toggleableState = ToggleableState(showFinished)
+                                    },
+                                )
+                            }
                         }
-                        SwipeToDelete(onDelete = { delete(todo.id) }) {
-                            TodoRow(
-                                todo = todo,
-                                isDragging = isDragging,
-                                onFinished = { vm.setFinished(todo.id, it) },
-                                onEdit = {
-                                    editingId = todo.id
-                                    editingText = todo.text
-                                },
-                                actions = actions,
-                                dragHandle = {
-                                    IconButton(
-                                        onClick = {},
-                                        modifier = Modifier.draggableHandle(
-                                            onDragStarted = {
-                                                haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                                            },
-                                            onDragStopped = {
-                                                haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                            },
-                                        ),
-                                    ) {
-                                        Icon(
-                                            painterResource(R.drawable.ic_drag_handle),
-                                            contentDescription = stringResource(R.string.drag_to_reorder),
-                                        )
-                                    }
-                                },
-                                modifier = Modifier.longPressDraggableHandle(
-                                    onDragStarted = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                                    },
-                                    onDragStopped = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                    },
-                                ),
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+            },
+            floatingActionButton = {
+                FloatingActionButton(onClick = {
+                    openSheet(NEW_TODO, "")
+                }) {
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_todo))
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { padding ->
+            Column(Modifier.padding(padding).fillMaxSize()) {
+                if (saveFailed) {
+                    Text(
+                        stringResource(R.string.save_failed),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.errorContainer)
+                            .padding(16.dp)
+                            .semantics { liveRegion = LiveRegionMode.Assertive },
+                    )
+                }
+                if (list.open.isEmpty() && list.finished.isEmpty()) {
+                    EmptyList(Modifier.weight(1f))
+                    return@Column
+                }
+                LazyColumn(
+                    state = lazyListState,
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (list.open.isEmpty()) {
+                        item(key = ALL_CLEAR) {
+                            Text(
+                                stringResource(R.string.all_done),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 16.dp).animateItem(),
                             )
                         }
                     }
-                }
-                if (showFinished && list.finished.isNotEmpty()) {
-                    item(key = FINISHED_HEADER) {
-                        FinishedHeader(count = list.finished.size, modifier = Modifier.animateItem())
-                    }
-                    items(list.finished, key = { "finished-${it.id}" }) { todo ->
-                        val deleteLabel = stringResource(R.string.delete)
-                        Box(Modifier.animateItem()) {
+                    val lastIndex = list.open.lastIndex
+                    itemsIndexed(list.open, key = { _, todo -> todo.id }) { position, todo ->
+                        ReorderableItem(reorderState, key = todo.id) { isDragging ->
                             SwipeToDelete(onDelete = { delete(todo.id) }) {
                                 TodoRow(
                                     todo = todo,
-                                    isDragging = false,
+                                    isDragging = isDragging,
                                     onFinished = { vm.setFinished(todo.id, it) },
-                                    onEdit = {
-                                        editingId = todo.id
-                                        editingText = todo.text
+                                    onEdit = { openSheet(todo.id, todo.text) },
+                                    onDelete = { delete(todo.id) },
+                                    onMoveUp = if (position > 0) ({ vm.nudge(todo.id, -1) }) else null,
+                                    onMoveDown = if (position < lastIndex) ({ vm.nudge(todo.id, 1) }) else null,
+                                    dragHandle = {
+                                        IconButton(
+                                            onClick = {},
+                                            modifier = Modifier.draggableHandle(
+                                                onDragStarted = {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                                },
+                                                onDragStopped = {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                                },
+                                            ),
+                                        ) {
+                                            Icon(
+                                                painterResource(R.drawable.ic_drag_handle),
+                                                contentDescription = stringResource(R.string.drag_to_reorder),
+                                            )
+                                        }
                                     },
-                                    actions = listOf(CustomAccessibilityAction(deleteLabel) { delete(todo.id); true }),
-                                    dragHandle = null,
+                                    modifier = Modifier.longPressDraggableHandle(
+                                        onDragStarted = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                        },
+                                        onDragStopped = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                        },
+                                    ),
                                 )
+                            }
+                        }
+                    }
+                    if (showFinished && list.finished.isNotEmpty()) {
+                        item(key = FINISHED_HEADER) {
+                            FinishedHeader(
+                                count = list.finished.size,
+                                modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
+                            )
+                        }
+                        items(list.finished, key = { "finished-${it.id}" }) { todo ->
+                            Box(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)) {
+                                SwipeToDelete(onDelete = { delete(todo.id) }) {
+                                    TodoRow(
+                                        todo = todo,
+                                        isDragging = false,
+                                        onFinished = { vm.setFinished(todo.id, it) },
+                                        onEdit = { openSheet(todo.id, todo.text) },
+                                        onDelete = { delete(todo.id) },
+                                        dragHandle = null,
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
 
-    editingId?.let { id ->
         TodoSheet(
-            id = id,
+            id = editingId,
+            session = sheetSession,
             initialText = editingText,
             onDismiss = { editingId = null },
-            onSave = { text ->
+            onSave = { id, text ->
                 if (id == NEW_TODO) vm.add(text) else vm.edit(id, text)
                 editingId = null
             },
-            onDelete = if (id == NEW_TODO) null else {
-                {
-                    editingId = null
-                    delete(id)
-                }
+            onDelete = { id ->
+                editingId = null
+                delete(id)
             },
         )
     }
@@ -372,10 +398,15 @@ private fun TodoRow(
     isDragging: Boolean,
     onFinished: (Boolean) -> Unit,
     onEdit: () -> Unit,
-    actions: List<CustomAccessibilityAction>,
+    onDelete: () -> Unit,
     dragHandle: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
 ) {
+    val moveUpLabel = stringResource(R.string.move_up)
+    val moveDownLabel = stringResource(R.string.move_down)
+    val deleteLabel = stringResource(R.string.delete)
     val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, label = "drag elevation")
     val checkboxName = stringResource(
         if (todo.isFinished) R.string.mark_not_finished else R.string.mark_finished,
@@ -397,7 +428,14 @@ private fun TodoRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .semantics { customActions = actions }
+                // Built only when a screen reader asks, not on every change to the list.
+                .semantics {
+                    customActions = buildList {
+                        if (onMoveUp != null) add(CustomAccessibilityAction(moveUpLabel) { onMoveUp(); true })
+                        if (onMoveDown != null) add(CustomAccessibilityAction(moveDownLabel) { onMoveDown(); true })
+                        add(CustomAccessibilityAction(deleteLabel) { onDelete(); true })
+                    }
+                }
                 .padding(start = 4.dp, end = 4.dp),
         ) {
             Checkbox(
@@ -428,28 +466,124 @@ private fun TodoRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The sheet for adding or editing a to-do, shown while [id] is set. It is drawn in the app's own
+ * window rather than a new one, and sits on top of the keyboard, so it rises together with the
+ * keyboard instead of opening first and then being pushed up by it.
+ */
 @Composable
 private fun TodoSheet(
-    id: Long,
+    id: Long?,
+    session: Int,
+    initialText: String,
+    onDismiss: () -> Unit,
+    onSave: (id: Long, text: String) -> Unit,
+    onDelete: (id: Long) -> Unit,
+) {
+    // Keeps showing the last to-do while the sheet slides away.
+    var shownId by remember { mutableLongStateOf(id ?: NEW_TODO) }
+    if (id != null) shownId = id
+    val open = id != null
+    val keyboard = LocalSoftwareKeyboardController.current
+    val close = {
+        keyboard?.hide()
+        onDismiss()
+    }
+    BackHandler(enabled = open, onBack = close)
+
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(visible = open, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                    .pointerInput(Unit) { detectTapGestures { close() } }
+                    .clearAndSetSemantics {},
+            )
+        }
+        AnimatedVisibility(
+            visible = open,
+            enter = slideInVertically(tween(200)) { it },
+            exit = slideOutVertically(tween(150)) { it },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            key(session) {
+                SheetContent(
+                    isNew = shownId == NEW_TODO,
+                    initialText = initialText,
+                    onDismiss = close,
+                    onSave = { text ->
+                        keyboard?.hide()
+                        onSave(shownId, text)
+                    },
+                    onDelete = {
+                        keyboard?.hide()
+                        onDelete(shownId)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetContent(
+    isNew: Boolean,
     initialText: String,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
-    onDelete: (() -> Unit)?,
+    onDelete: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var value by remember {
+    var value by rememberSaveable(stateSaver = TextFieldValueSaver) {
         mutableStateOf(TextFieldValue(initialText, selection = TextRange(initialText.length)))
     }
     val focus = remember { FocusRequester() }
-    val isNew = id == NEW_TODO
     val canSave = value.text.isNotBlank()
     LaunchedEffect(Unit) { focus.requestFocus() }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+    // Pull the sheet down to close it.
+    val scope = rememberCoroutineScope()
+    val dragOffset = remember { Animatable(0f) }
+    var height by remember { mutableIntStateOf(0) }
+    val dragState = rememberDraggableState { delta ->
+        scope.launch { dragOffset.snapTo((dragOffset.value + delta).coerceAtLeast(0f)) }
+    }
+    val title = stringResource(if (isNew) R.string.new_todo else R.string.edit_todo)
+
+    Surface(
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .onSizeChanged { height = it.height }
+            .offset { IntOffset(0, dragOffset.value.roundToInt()) }
+            .draggable(
+                state = dragState,
+                orientation = Orientation.Vertical,
+                onDragStopped = { velocity ->
+                    if (dragOffset.value > height / 3f || velocity > 1500f) {
+                        onDismiss()
+                    } else {
+                        dragOffset.animateTo(0f)
+                    }
+                },
+            )
+            .semantics { paneTitle = title },
+    ) {
+        Column(
+            Modifier
+                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+        ) {
+            Box(
+                Modifier
+                    .padding(vertical = 16.dp)
+                    .align(Alignment.CenterHorizontally)
+                    .size(width = 32.dp, height = 4.dp)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)),
+            )
             Text(
-                stringResource(if (isNew) R.string.new_todo else R.string.edit_todo),
+                title,
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() },
             )
@@ -467,7 +601,7 @@ private fun TodoSheet(
             )
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (onDelete != null) {
+                if (!isNew) {
                     TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
                 }
                 Spacer(Modifier.weight(1f))

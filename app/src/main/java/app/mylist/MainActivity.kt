@@ -21,4 +21,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStop() {
+        super.onStop()
+        // Changes are saved a moment after they stop; don't let leaving the app skip that.
+        vm.saveNow()
+    }
 }

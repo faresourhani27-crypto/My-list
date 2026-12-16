@@ -19,26 +19,41 @@ product names, and never use them in the app. Work from the owner's own descript
   menu has "Show finished tasks". They start hidden again each time the app opens
   (`rememberSaveable`, not saved to disk).
 - App name "My List", package `app.mylist`.
+- The owner gets **release** builds (since 1.2), signed with the key in the private repo
+  `faresourhani27-crypto/my-list-signing`. Debug builds lagged on the phone. Never send a debug
+  APK or a build signed with any other key: the phone won't install it over the app.
 
 ## Layout
 
 - `app/src/main/java/app/mylist/data/TodoList.kt`: the list and every change to it (pure Kotlin).
 - `data/TodoStore.kt`: JSON file in app storage; writes a temp file then renames it; an unreadable
   file is kept as `todos.json.unreadable`.
-- `ui/ListViewModel.kt`: holds the list, saves every change, remembers the last delete for Undo.
-- `ui/ListScreen.kt`: the whole screen. `ui/theme/Theme.kt`: colours.
+- `ui/ListViewModel.kt`: holds the list, saves each change 0.4 s after the list goes still (a drag
+  makes many moves), and at once when the app goes to the background (`MainActivity.onStop`).
+  Remembers the last delete for Undo.
+- `ui/ListScreen.kt`: the whole screen. The add/edit sheet is drawn in the app's own window on top
+  of the keyboard, not as a `ModalBottomSheet` (a new window each time felt slow).
+  `ui/theme/Theme.kt`: colours.
+- `app/src/main/baseline-prof.txt`: asks Android to compile the app's code ahead of time.
 - Strings: `app/src/main/res/values/strings.xml`. Versions: `gradle/libs.versions.toml`.
 
 ## Build and check
 
 The SDK is at `/opt/android-sdk` (the `my-list` cloud environment installs it and sets
-`ANDROID_HOME`). Otherwise put `sdk.dir=...` in `local.properties` (not committed).
+`ANDROID_HOME`; if a session starts on another environment, switch to `my-list` and install it from
+dl.google.com). Otherwise put `sdk.dir=...` in `local.properties` (not committed).
+
+Add the private repo `faresourhani27-crypto/my-list-signing` to the session and clone it next to
+this one (`/home/user/my-list-signing`); the release build reads `signing.properties` from there.
+Without it the release APK comes out unsigned (`app-release-unsigned.apk`) and must not be sent.
 
 ```sh
-./gradlew --max-workers=1 testDebugUnitTest lintDebug assembleDebug
+./gradlew --max-workers=1 testDebugUnitTest lintRelease assembleRelease
 ```
 
-The APK is `app/build/outputs/apk/debug/app-debug.apk`. Send it to the owner to install.
+The APK is `app/build/outputs/apk/release/app-release.apk`. Check it with
+`apksigner verify --print-certs` (SHA-256 must match the one in my-list-signing's README), then
+send it to the owner to install.
 
 ## Every change
 
@@ -49,7 +64,14 @@ The APK is `app/build/outputs/apk/debug/app-debug.apk`. Send it to the owner to 
 
 ## Known problems and fixes
 
-- **Maven Central 429 "Too Many Requests"**: use `--max-workers=1` and retry after a minute.
+- **Maven Central 429 "Too Many Requests"**: use `--max-workers=1` and retry after a minute. If it
+  keeps failing, Google's copy of Maven Central works: an init script (not committed) passed with
+  `-I` that swaps `repo.maven.apache.org` for `https://maven-central.storage-download.googleapis.com/maven2/`
+  in the settings repositories and sets the test system property `robolectric.dependency.repo.url`
+  to the same address (Robolectric downloads its Android image itself). `repo1.maven.org` shares
+  the limit.
+- **Screen tests leak into each other**: a second Robolectric screen test (even in another class)
+  can be handed the first test's screen. Don't assume a screen test starts with an empty list.
   Robolectric's big jars are limited per IP: tests run on Android 13 (`@Config(sdk = [33])`) and
   `nativeruntime-dist-compat` is excluded, so screen tests can't take screenshots.
 - **No emulator**: the cloud machine has no KVM. Robolectric tests stand in; tell the owner the
@@ -58,7 +80,10 @@ The APK is `app/build/outputs/apk/debug/app-debug.apk`. Send it to the owner to 
   swiped-away row isn't reused. Keep it that way.
 - **Renaming a res folder** can leave a stale build: run `./gradlew clean` before assuming the code
   is wrong.
-- **Install hangs on the phone**: same `versionCode`, opening the APK from inside another app, or
+- **Lag** (1.1 on the owner's phone: + button, dragging, Show finished tasks): fixed in 1.2 by the
+  release build plus the changes above. Keep finished rows appearing without a fade.
+- **Install hangs on the phone**: a different signing key (1.0 and 1.1 were signed with throwaway
+  debug keys), same `versionCode`, opening the APK from inside another app, or
   the Xiaomi installer's security scan. Suggest the Files app first; uninstalling loses the to-dos.
 - The owner can't send a video link (no video access). Ask for the downloaded MP4 plus its
   transcript, or screenshots; frames can be pulled with `ffmpeg`.

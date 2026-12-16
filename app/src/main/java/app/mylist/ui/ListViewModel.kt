@@ -10,7 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -32,19 +33,36 @@ class ListViewModel(app: Application) : AndroidViewModel(app) {
 
     private var lastRemoved: Removed? = null
 
+    /** The last list written to the file, so [saveNow] can skip a write that changes nothing. */
+    private var saved: TodoList = _list.value
+    private val saveLock = Any()
+
     init {
-        // Save every change. While a drag fires many moves in a row, only the latest is written.
+        // Save every change once the list has been still for a moment. A drag fires a move for
+        // every to-do it passes; writing the file for each one competed with the drag for the
+        // phone's time. The screen calls saveNow() when the app goes to the background.
         viewModelScope.launch(Dispatchers.IO) {
-            _list.drop(1).conflate().collect { list ->
-                _saveFailed.value = try {
-                    store.save(list)
-                    false
-                } catch (e: IOException) {
-                    true
-                }
+            _list.drop(1).collectLatest {
+                delay(SAVE_DELAY_MS)
+                saveNow()
             }
         }
     }
+
+    /** Writes the list now if it changed since the last write. Safe to call from any thread. */
+    fun saveNow() = synchronized(saveLock) {
+        val list = _list.value
+        if (list == saved) return@synchronized
+        _saveFailed.value = try {
+            store.save(list)
+            saved = list
+            false
+        } catch (e: IOException) {
+            true
+        }
+    }
+
+    override fun onCleared() = saveNow()
 
     fun add(text: String) = _list.update { it.add(text) }
     fun edit(id: Long, text: String) = _list.update { it.edit(id, text) }
@@ -67,3 +85,5 @@ class ListViewModel(app: Application) : AndroidViewModel(app) {
         _list.update { it.restore(removed) }
     }
 }
+
+private const val SAVE_DELAY_MS = 400L

@@ -20,7 +20,7 @@ keep it, so it can come back after a reinstall or on a new phone.
 
 ## Install on your phone
 
-1. Get `app-debug.apk` (see *Build* below) and copy it to the phone.
+1. Get `app-release.apk` (see *Build* below) and copy it to the phone.
 2. Open it from the Files app. If Android asks, allow your Files app to install unknown apps
    (Settings → Apps → Special app access → Install unknown apps). On Xiaomi phones this may also be
    under Settings → Privacy → Special permissions.
@@ -33,8 +33,12 @@ Needs Android 8.0 or newer.
 Requirements: JDK 17 or newer and the Android SDK (platform 36). Tell Gradle where the SDK is with
 `ANDROID_HOME` or a `local.properties` file containing `sdk.dir=/path/to/android-sdk`.
 
+Release builds are signed with a private key kept outside this repository, in a folder named
+`my-list-signing` next to it (`signing.properties` plus the key file). Without it the release APK is
+left unsigned. Use a release build on a phone: debug builds are much slower.
+
 ```sh
-./gradlew assembleDebug        # the app: app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease      # the app: app/build/outputs/apk/release/app-release.apk
 ./gradlew testDebugUnitTest    # list logic, saving, and a tap-through of the screen (Robolectric)
 ./gradlew lintDebug            # Android lint
 ```

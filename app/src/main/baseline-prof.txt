@@ -1,0 +1,6 @@
+# Ask Android to compile the app's own code ahead of time, so the list, the sheet and dragging run
+# fast from the first tap instead of warming up. The libraries bring their own rules.
+HSPLapp/mylist/**;->**(**)**
+Lapp/mylist/**;
+HSPLsh/calvin/reorderable/**;->**(**)**
+Lsh/calvin/reorderable/**;
