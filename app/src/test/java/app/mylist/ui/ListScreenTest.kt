@@ -1,7 +1,18 @@
 package app.mylist.ui
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -12,6 +23,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import app.mylist.MainActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -39,7 +51,8 @@ class ListScreenTest {
 
     @Test
     fun addTickOffDeleteUndoAndReorder() {
-        rule.onNodeWithText("Nothing to do yet").assertIsDisplayed()
+        rule.onNodeWithText("Nothing to do").assertIsDisplayed()
+        rule.onNodeWithText("Enjoy the calm, or add a to-do with the button below.").assertIsDisplayed()
 
         add("Water the plants")
         add("Call the dentist")
@@ -50,11 +63,18 @@ class ListScreenTest {
         rule.onNodeWithContentDescription("Tick off: Call the dentist").performClick()
         rule.waitForIdle()
         assertTrue(rule.onAllNodesWithTextCount("Call the dentist") == 0)
-        assertTrue(rule.onAllNodesWithTextCount("Finished (1)") == 0)
+        // The count line under the title only counts open to-dos while finished ones are hidden.
+        rule.onNodeWithText("2 to-dos").assertIsDisplayed()
+        assertEquals(
+            "no trace of finished to-dos",
+            0,
+            rule.onAllNodes(hasText("finished", substring = true, ignoreCase = true)).fetchSemanticsNodes().size,
+        )
 
         // ...until the person turns finished tasks on from the menu.
         showFinished()
-        rule.onNodeWithText("Finished (1)").assertIsDisplayed()
+        rule.onNodeWithText("2 to-dos, 1 finished").assertIsDisplayed()
+        rule.onNodeWithText("Finished").assertIsDisplayed()
         assertTrue("finished goes below the open ones", top("Call the dentist") > top("Water the plants"))
 
         // Swipe a to-do away, then bring it back.
@@ -85,6 +105,52 @@ class ListScreenTest {
         // Turning the switch off hides them again.
         showFinished()
         assertTrue(rule.onAllNodesWithTextCount("Call the dentist") == 0)
+    }
+
+    @Test
+    fun rowsKeepTheirNamesAndActions() {
+        // The list may hold another test's to-dos, so this uses a name no other test does.
+        add("Feed the cat")
+        val row = rule.onNodeWithText("Feed the cat").onParent()
+        val id = row.fetchSemanticsNode().config.getOrElseNullable(SemanticsProperties.TestTag) { null }
+            ?: error("row has no tag")
+        val tick = rule.onNodeWithTag("tick-${id.removePrefix("row-")}")
+        tick.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+        tick.assertContentDescriptionEquals("Tick off: Feed the cat")
+        tick.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+        tick.assertTouchHeightIsEqualTo(48.dp)
+        val labels = row.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
+        assertTrue("Delete action", "Delete" in labels)
+        assertTrue("only the known actions: $labels", labels.all { it in setOf("Move up", "Move down", "Delete") })
+
+        showFinished()
+        tick.performClick()
+        rule.waitForIdle()
+        tick.assertContentDescriptionEquals("Untick: Feed the cat")
+        tick.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+
+        // A finished row can still be swiped away and brought back.
+        rule.onNodeWithText("Feed the cat").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        assertTrue(rule.onAllNodesWithTextCount("Feed the cat") == 0)
+        rule.onNodeWithText("Undo").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Feed the cat").assertIsDisplayed()
+        showFinished()
+
+        // Leave the list as it was: the next screen test may be handed this screen.
+        showFinished()
+        rule.onNodeWithText("Feed the cat").performTouchInput { swipeLeft() }
+        showFinished()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun newToDoButtonShowsItsTextAndKeepsItsName() {
+        rule.onNodeWithContentDescription("Add a to-do")
+            .assertHasClickAction()
+            .assert(hasText("New to-do"))
+            .assertIsDisplayed()
     }
 
     /** Flips "Show finished tasks" in the menu. */

@@ -27,13 +27,21 @@ class TodoSheetTest {
 
     private fun count(text: String) = rule.onAllNodes(hasText(text)).fetchSemanticsNodes().size
 
+    // The sheet's field label: only there while the sheet is open (the button also says "New to-do").
+    private val field = "What do you need to do?"
+
     @Test
     fun eachNewSheetStartsEmptyAndBackClosesIt() {
         rule.onNodeWithContentDescription("Add a to-do").performClick()
-        rule.onNodeWithText("What do you need to do?").performTextInput("Half typed")
-        rule.onNodeWithText("Cancel").performClick()
         rule.waitForIdle()
-        assertEquals(0, count("New to-do"))
+        rule.onNodeWithText("New to-do").assertIsDisplayed()
+        rule.onNodeWithText("Add").assertIsDisplayed()
+        assertEquals("no Cancel button", 0, count("Cancel"))
+        assertEquals("nothing to delete yet", 0, count("Delete"))
+        rule.onNodeWithText(field).performTextInput("Half typed")
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        assertEquals(0, count(field))
 
         rule.onNodeWithContentDescription("Add a to-do").performClick()
         rule.waitForIdle()
@@ -42,6 +50,26 @@ class TodoSheetTest {
 
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
-        assertEquals(0, count("New to-do"))
+        assertEquals(0, count(field))
+    }
+
+    @Test
+    fun editSheetHasDeleteAndSave() {
+        rule.onNodeWithContentDescription("Add a to-do").performClick()
+        rule.onNodeWithText(field).performTextInput("Post the letter")
+        rule.onNodeWithText("Add").performClick()
+        rule.waitForIdle()
+
+        rule.onNodeWithText("Post the letter").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Edit to-do").assertIsDisplayed()
+        rule.onNodeWithText("Delete").assertIsDisplayed()
+        rule.onNodeWithText("Save").assertIsDisplayed()
+        assertEquals("no Cancel button", 0, count("Cancel"))
+
+        // Leave the list as it was for the next screen test.
+        rule.onNodeWithText("Delete").performClick()
+        rule.waitForIdle()
+        assertEquals(0, count("Post the letter"))
     }
 }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="24.000" android:translateY="24.000" android:scaleX="0.23438" android:scaleY="0.23438"><path android:fillColor="#FFFFFFFF" android:pathData="M50.00,183.60 C50.00,165.37 84.92,150.00 128.00,150.00 C171.08,150.00 206.00,165.37 206.00,183.60 C206.00,200.17 176.46,210.00 128.00,210.00 C79.54,210.00 50.00,200.17 50.00,183.60Z M71.00,121.00 C71.00,105.81 93.86,93.00 127.00,93.00 C160.14,93.00 191.00,105.81 191.00,121.00 C191.00,134.81 169.48,143.00 132.20,143.00 C94.92,143.00 71.00,134.81 71.00,121.00Z M86.00,68.40 C86.00,56.25 106.91,46.00 129.00,46.00 C151.09,46.00 166.00,56.25 166.00,68.40 C166.00,79.45 149.95,86.00 125.10,86.00 C100.25,86.00 86.00,79.45 86.00,68.40Z"/></group>
+</vector>

@@ -42,6 +42,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -52,13 +58,29 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.ripple
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import app.mylist.ui.theme.MyListExtraColors
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -177,9 +199,21 @@ fun ListScreen(vm: ListViewModel) {
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 // While the sheet is open, screen readers only see the sheet.
                 .then(if (sheetOpen) Modifier.clearAndSetSemantics {} else Modifier),
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 LargeTopAppBar(
-                    title = { Text(stringResource(R.string.app_name)) },
+                    title = {
+                        Column {
+                            Text(stringResource(R.string.app_name))
+                            // The count sits under the big title; it goes when the bar collapses.
+                            if (scrollBehavior.state.collapsedFraction < 0.5f) {
+                                CountLine(
+                                    open = list.open.size,
+                                    finished = if (showFinished) list.finished.size else 0,
+                                )
+                            }
+                        }
+                    },
                     actions = {
                         Box {
                             IconButton(onClick = { menuOpen = true }) {
@@ -201,17 +235,30 @@ fun ListScreen(vm: ListViewModel) {
                             }
                         }
                     },
+                    // Grows with the phone's text size so the title and count are never cut off.
+                    expandedHeight = 64.dp + 104.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.background,
+                    ),
                     scrollBehavior = scrollBehavior,
                 )
             },
             floatingActionButton = {
-                FloatingActionButton(onClick = {
-                    openSheet(NEW_TODO, "")
-                }) {
-                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_todo))
+                NewTodoButton(onClick = { openSheet(NEW_TODO, "") })
+            },
+            floatingActionButtonPosition = FabPosition.Center,
+            snackbarHost = {
+                SnackbarHost(snackbar) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(18.dp),
+                        containerColor = MaterialTheme.colorScheme.inverseSurface,
+                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                        actionColor = MaterialTheme.colorScheme.inversePrimary,
+                    )
                 }
             },
-            snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize()) {
                 if (saveFailed) {
@@ -231,8 +278,8 @@ fun ListScreen(vm: ListViewModel) {
                 }
                 LazyColumn(
                     state = lazyListState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    // Room at the bottom so the last to-do never hides behind the New to-do button.
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 112.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     if (list.open.isEmpty()) {
@@ -241,7 +288,7 @@ fun ListScreen(vm: ListViewModel) {
                                 stringResource(R.string.all_done),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 16.dp).animateItem(),
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp).animateItem(),
                             )
                         }
                     }
@@ -272,6 +319,7 @@ fun ListScreen(vm: ListViewModel) {
                                             Icon(
                                                 painterResource(R.drawable.ic_drag_handle),
                                                 contentDescription = stringResource(R.string.drag_to_reorder),
+                                                tint = MaterialTheme.colorScheme.outline,
                                             )
                                         }
                                     },
@@ -290,7 +338,6 @@ fun ListScreen(vm: ListViewModel) {
                     if (showFinished && list.finished.isNotEmpty()) {
                         item(key = FINISHED_HEADER) {
                             FinishedHeader(
-                                count = list.finished.size,
                                 modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
                             )
                         }
@@ -330,6 +377,46 @@ fun ListScreen(vm: ListViewModel) {
     }
 }
 
+/** "6 to-dos", or "4 to-dos, 2 finished" while finished ones are shown. Hidden ones never count. */
+@Composable
+private fun CountLine(open: Int, finished: Int) {
+    val openText = pluralStringResource(R.plurals.todo_count, open, open)
+    Text(
+        if (finished > 0) pluralStringResource(R.plurals.count_with_finished, finished, openText, finished) else openText,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp),
+    )
+}
+
+/** The soft "New to-do" pill centred above the gesture bar. Screen readers hear "Add a to-do". */
+@Composable
+private fun NewTodoButton(onClick: () -> Unit) {
+    val name = stringResource(R.string.add_todo)
+    val shape = CircleShape
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier
+            .shadow(10.dp, shape, ambientColor = WarmShadow, spotColor = WarmShadow)
+            .height(52.dp)
+            .semantics { contentDescription = name },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 20.dp, end = 24.dp),
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.new_todo_button), style = MaterialTheme.typography.labelLarge.copy(fontSize = 17.sp))
+        }
+    }
+}
+
+private val WarmShadow = Color(0xFF8A5A00)
+
 @Composable
 private fun EmptyList(modifier: Modifier = Modifier) {
     Column(
@@ -353,14 +440,14 @@ private fun EmptyList(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun FinishedHeader(count: Int, modifier: Modifier = Modifier) {
+private fun FinishedHeader(modifier: Modifier = Modifier) {
     Text(
-        pluralStringResource(R.plurals.finished_count, count, count),
+        stringResource(R.string.finished_heading),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 16.dp, bottom = 4.dp, start = 4.dp, end = 4.dp)
+            .padding(top = 24.dp, bottom = 4.dp, start = 20.dp, end = 20.dp)
             .semantics { heading() },
     )
 }
@@ -377,13 +464,13 @@ private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit)
                 contentAlignment = if (towardsEnd) Alignment.CenterStart else Alignment.CenterEnd,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(16.dp))
+                    .background(MyListExtraColors.swipeDelete(isSystemInDarkTheme()))
                     .padding(horizontal = 24.dp),
             ) {
                 Icon(
                     Icons.Default.Delete,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    tint = Color.White,
                 )
             }
         },
@@ -412,55 +499,112 @@ private fun TodoRow(
         if (todo.isFinished) R.string.mark_not_finished else R.string.mark_finished,
         todo.text,
     )
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = elevation),
-        colors = CardDefaults.cardColors(
-            containerColor = if (todo.isFinished) {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            },
-        ),
+    // No card: a plain row on the page, with a hairline under the text, like a paper checklist.
+    // It only lifts (with a shadow) while it is being dragged.
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        shadowElevation = elevation,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                // Built only when a screen reader asks, not on every change to the list.
-                .semantics {
-                    customActions = buildList {
-                        if (onMoveUp != null) add(CustomAccessibilityAction(moveUpLabel) { onMoveUp(); true })
-                        if (onMoveDown != null) add(CustomAccessibilityAction(moveDownLabel) { onMoveDown(); true })
-                        add(CustomAccessibilityAction(deleteLabel) { onDelete(); true })
-                    }
-                }
-                .padding(start = 4.dp, end = 4.dp),
-        ) {
-            Checkbox(
-                checked = todo.isFinished,
-                onCheckedChange = onFinished,
-                modifier = Modifier.semantics { contentDescription = checkboxName },
-            )
-            Text(
-                text = todo.text,
-                style = MaterialTheme.typography.bodyLarge,
-                textDecoration = if (todo.isFinished) TextDecoration.LineThrough else null,
-                color = if (todo.isFinished) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .weight(1f)
-                    .clickable(onClickLabel = stringResource(R.string.edit)) { onEdit() }
-                    .padding(vertical = 16.dp, horizontal = 4.dp),
+                    .fillMaxWidth()
+                    .heightIn(min = 60.dp)
+                    .testTag("row-${todo.id}")
+                    // Built only when a screen reader asks, not on every change to the list.
+                    .semantics {
+                        customActions = buildList {
+                            if (onMoveUp != null) add(CustomAccessibilityAction(moveUpLabel) { onMoveUp(); true })
+                            if (onMoveDown != null) add(CustomAccessibilityAction(moveDownLabel) { onMoveDown(); true })
+                            add(CustomAccessibilityAction(deleteLabel) { onDelete(); true })
+                        }
+                    }
+                    .padding(start = 8.dp, end = 4.dp),
+            ) {
+                // 48dp touch area with the 24dp circle in its middle: the circle sits 20dp in.
+                TickCircle(
+                    checked = todo.isFinished,
+                    onCheckedChange = onFinished,
+                    description = checkboxName,
+                    modifier = Modifier.testTag("tick-${todo.id}"),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = todo.text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (todo.isFinished) FontWeight.Normal else FontWeight.SemiBold,
+                    textDecoration = if (todo.isFinished) TextDecoration.LineThrough else null,
+                    color = if (todo.isFinished) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClickLabel = stringResource(R.string.edit)) { onEdit() }
+                        .padding(vertical = 18.dp),
+                )
+                if (dragHandle != null) {
+                    dragHandle()
+                } else {
+                    Spacer(Modifier.size(16.dp))
+                }
+            }
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(start = 62.dp),
             )
-            if (dragHandle != null) {
-                dragHandle()
-            } else {
-                Spacer(Modifier.size(12.dp))
+        }
+    }
+}
+
+/**
+ * The round tick box: an empty ring, filled with the accent and a tick once the to-do is done.
+ * Screen readers hear a checkbox named after the to-do.
+ */
+@Composable
+private fun TickCircle(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
+    val ring = MaterialTheme.colorScheme.outline
+    val fill = MaterialTheme.colorScheme.primary
+    val tick = MaterialTheme.colorScheme.onPrimary
+    val filled by animateFloatAsState(if (checked) 1f else 0f, tween(180), label = "tick fill")
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(48.dp)
+            .toggleable(
+                value = checked,
+                onValueChange = onCheckedChange,
+                role = Role.Checkbox,
+                interactionSource = null,
+                indication = ripple(bounded = false, radius = 22.dp),
+            )
+            .semantics { contentDescription = description },
+    ) {
+        Canvas(Modifier.size(24.dp)) {
+            val stroke = 2.dp.toPx()
+            val radius = size.minDimension / 2f
+            if (filled < 1f) drawCircle(ring, radius = radius - stroke / 2f, style = Stroke(stroke))
+            if (filled > 0f) {
+                drawCircle(fill, radius = radius * filled)
+                val path = Path().apply {
+                    moveTo(size.width * 0.28f, size.height * 0.52f)
+                    lineTo(size.width * 0.44f, size.height * 0.67f)
+                    lineTo(size.width * 0.73f, size.height * 0.36f)
+                }
+                drawPath(
+                    path,
+                    tick.copy(alpha = filled),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
             }
         }
     }
@@ -552,7 +696,7 @@ private fun SheetContent(
 
     Surface(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = Modifier
             .fillMaxWidth()
             .onSizeChanged { height = it.height }
@@ -580,7 +724,7 @@ private fun SheetContent(
                     .padding(vertical = 16.dp)
                     .align(Alignment.CenterHorizontally)
                     .size(width = 32.dp, height = 4.dp)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)),
+                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(2.dp)),
             )
             Text(
                 title,
@@ -592,6 +736,14 @@ private fun SheetContent(
                 value = value,
                 onValueChange = { value = it },
                 label = { Text(stringResource(R.string.todo_label)) },
+                textStyle = MaterialTheme.typography.bodyLarge,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    focusedLabelColor = MaterialTheme.colorScheme.primary,
+                    cursorColor = MaterialTheme.colorScheme.primary,
+                ),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Done,
@@ -600,13 +752,31 @@ private fun SheetContent(
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
             Spacer(Modifier.height(16.dp))
+            // No Cancel: back, tapping outside or pulling the panel down closes it.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!isNew) {
-                    TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
+                    TextButton(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.delete))
+                    }
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-                TextButton(onClick = { onSave(value.text) }, enabled = canSave) {
+                Button(
+                    onClick = { onSave(value.text) },
+                    enabled = canSave,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 28.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     Text(stringResource(if (isNew) R.string.add else R.string.save))
                 }
             }
