@@ -47,7 +47,7 @@ same features, same data, same accessibility actions. This is a new look only.
 
 ## The design
 
-Source of truth for values: `list-app-ui/design-system/my-list/pages/list.md` (copied below where
+Source of truth for values: `design/ui/pages/list.md` (copied below where
 it matters), minus every "wallpaper" column.
 
 ### Colours
@@ -97,7 +97,7 @@ struck through) · "Finished" heading 15/700 muted · panel title 20/800 · butt
 ### Icon
 
 `mipmap-anydpi/ic_launcher.xml` points at the Calm Stones background, foreground and monochrome
-drawables from the logo kit. The old green colour resource goes.
+drawables from the logo kit in `design/logo/android/`. The old green colour resource goes.
 
 ## Left to the builder
 
