@@ -45,6 +45,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.items
@@ -63,6 +64,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.ripple
 import androidx.compose.ui.graphics.Path
@@ -231,7 +235,8 @@ fun ListScreen(vm: ListViewModel) {
                             }
                         }
                     },
-                    expandedHeight = 168.dp,
+                    // Grows with the phone's text size so the title and count are never cut off.
+                    expandedHeight = 64.dp + 104.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background,
                         scrolledContainerColor = MaterialTheme.colorScheme.background,
@@ -691,7 +696,7 @@ private fun SheetContent(
 
     Surface(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = Modifier
             .fillMaxWidth()
             .onSizeChanged { height = it.height }
@@ -719,7 +724,7 @@ private fun SheetContent(
                     .padding(vertical = 16.dp)
                     .align(Alignment.CenterHorizontally)
                     .size(width = 32.dp, height = 4.dp)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)),
+                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(2.dp)),
             )
             Text(
                 title,
@@ -731,6 +736,14 @@ private fun SheetContent(
                 value = value,
                 onValueChange = { value = it },
                 label = { Text(stringResource(R.string.todo_label)) },
+                textStyle = MaterialTheme.typography.bodyLarge,
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    focusedLabelColor = MaterialTheme.colorScheme.primary,
+                    cursorColor = MaterialTheme.colorScheme.primary,
+                ),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Done,
@@ -739,13 +752,31 @@ private fun SheetContent(
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
             Spacer(Modifier.height(16.dp))
+            // No Cancel: back, tapping outside or pulling the panel down closes it.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!isNew) {
-                    TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
+                    TextButton(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.delete))
+                    }
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-                TextButton(onClick = { onSave(value.text) }, enabled = canSave) {
+                Button(
+                    onClick = { onSave(value.text) },
+                    enabled = canSave,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 28.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     Text(stringResource(if (isNew) R.string.add else R.string.save))
                 }
             }
