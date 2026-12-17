@@ -19,6 +19,11 @@ product names, and never use them in the app. Work from the owner's own descript
   menu has "Show finished tasks". They start hidden again each time the app opens
   (`rememberSaveable`, not saved to disk).
 - App name "My List", package `app.mylist`.
+- **Look (1.3)**: fixed colours on every Android version, cream and amber in light mode, warm dark
+  in dark mode. **Never** wallpaper (dynamic) colours and no green: the owner turned that down.
+  Nunito font bundled in `res/font` (static weights cut from the variable font; licence in
+  `licences/`). Calm Stones launcher icon. Design and values: `design/` and
+  `docs/superpowers/specs/2026-12-17-new-look-design.md`.
 - The owner gets **release** builds (since 1.2), signed with the key in the private repo
   `faresourhani27-crypto/my-list-signing`. Debug builds lagged on the phone. Never send a debug
   APK or a build signed with any other key: the phone won't install it over the app.
@@ -33,7 +38,7 @@ product names, and never use them in the app. Work from the owner's own descript
   Remembers the last delete for Undo.
 - `ui/ListScreen.kt`: the whole screen. The add/edit sheet is drawn in the app's own window on top
   of the keyboard, not as a `ModalBottomSheet` (a new window each time felt slow).
-  `ui/theme/Theme.kt`: colours.
+  `ui/theme/Theme.kt`: the two fixed colour schemes; `ui/theme/Type.kt`: Nunito sizes.
 - `app/src/main/baseline-prof.txt`: asks Android to compile the app's code ahead of time.
 - Strings: `app/src/main/res/values/strings.xml`. Versions: `gradle/libs.versions.toml`.
 

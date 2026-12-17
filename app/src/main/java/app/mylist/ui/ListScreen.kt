@@ -382,7 +382,7 @@ fun ListScreen(vm: ListViewModel) {
 private fun CountLine(open: Int, finished: Int) {
     val openText = pluralStringResource(R.plurals.todo_count, open, open)
     Text(
-        if (finished > 0) stringResource(R.string.count_with_finished, openText, finished) else openText,
+        if (finished > 0) pluralStringResource(R.plurals.count_with_finished, finished, openText, finished) else openText,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 2.dp),
