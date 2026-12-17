@@ -42,6 +42,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -58,7 +63,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -177,9 +182,21 @@ fun ListScreen(vm: ListViewModel) {
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 // While the sheet is open, screen readers only see the sheet.
                 .then(if (sheetOpen) Modifier.clearAndSetSemantics {} else Modifier),
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 LargeTopAppBar(
-                    title = { Text(stringResource(R.string.app_name)) },
+                    title = {
+                        Column {
+                            Text(stringResource(R.string.app_name))
+                            // The count sits under the big title; it goes when the bar collapses.
+                            if (scrollBehavior.state.collapsedFraction < 0.5f) {
+                                CountLine(
+                                    open = list.open.size,
+                                    finished = if (showFinished) list.finished.size else 0,
+                                )
+                            }
+                        }
+                    },
                     actions = {
                         Box {
                             IconButton(onClick = { menuOpen = true }) {
@@ -201,16 +218,18 @@ fun ListScreen(vm: ListViewModel) {
                             }
                         }
                     },
+                    expandedHeight = 168.dp,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.background,
+                    ),
                     scrollBehavior = scrollBehavior,
                 )
             },
             floatingActionButton = {
-                FloatingActionButton(onClick = {
-                    openSheet(NEW_TODO, "")
-                }) {
-                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_todo))
-                }
+                NewTodoButton(onClick = { openSheet(NEW_TODO, "") })
             },
+            floatingActionButtonPosition = FabPosition.Center,
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize()) {
@@ -290,7 +309,6 @@ fun ListScreen(vm: ListViewModel) {
                     if (showFinished && list.finished.isNotEmpty()) {
                         item(key = FINISHED_HEADER) {
                             FinishedHeader(
-                                count = list.finished.size,
                                 modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
                             )
                         }
@@ -330,6 +348,46 @@ fun ListScreen(vm: ListViewModel) {
     }
 }
 
+/** "6 to-dos", or "4 to-dos, 2 finished" while finished ones are shown. Hidden ones never count. */
+@Composable
+private fun CountLine(open: Int, finished: Int) {
+    val openText = pluralStringResource(R.plurals.todo_count, open, open)
+    Text(
+        if (finished > 0) stringResource(R.string.count_with_finished, openText, finished) else openText,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp),
+    )
+}
+
+/** The soft "New to-do" pill centred above the gesture bar. Screen readers hear "Add a to-do". */
+@Composable
+private fun NewTodoButton(onClick: () -> Unit) {
+    val name = stringResource(R.string.add_todo)
+    val shape = CircleShape
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier
+            .shadow(10.dp, shape, ambientColor = WarmShadow, spotColor = WarmShadow)
+            .height(52.dp)
+            .semantics { contentDescription = name },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 20.dp, end = 24.dp),
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.new_todo_button), style = MaterialTheme.typography.labelLarge.copy(fontSize = 17.sp))
+        }
+    }
+}
+
+private val WarmShadow = Color(0xFF8A5A00)
+
 @Composable
 private fun EmptyList(modifier: Modifier = Modifier) {
     Column(
@@ -353,9 +411,9 @@ private fun EmptyList(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun FinishedHeader(count: Int, modifier: Modifier = Modifier) {
+private fun FinishedHeader(modifier: Modifier = Modifier) {
     Text(
-        pluralStringResource(R.plurals.finished_count, count, count),
+        stringResource(R.string.finished_heading),
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier

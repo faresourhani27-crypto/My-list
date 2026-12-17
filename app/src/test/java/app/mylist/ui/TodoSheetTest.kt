@@ -27,13 +27,16 @@ class TodoSheetTest {
 
     private fun count(text: String) = rule.onAllNodes(hasText(text)).fetchSemanticsNodes().size
 
+    // The sheet's field label: only there while the sheet is open (the button also says "New to-do").
+    private val field = "What do you need to do?"
+
     @Test
     fun eachNewSheetStartsEmptyAndBackClosesIt() {
         rule.onNodeWithContentDescription("Add a to-do").performClick()
         rule.onNodeWithText("What do you need to do?").performTextInput("Half typed")
         rule.onNodeWithText("Cancel").performClick()
         rule.waitForIdle()
-        assertEquals(0, count("New to-do"))
+        assertEquals(0, count(field))
 
         rule.onNodeWithContentDescription("Add a to-do").performClick()
         rule.waitForIdle()
@@ -42,6 +45,6 @@ class TodoSheetTest {
 
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
-        assertEquals(0, count("New to-do"))
+        assertEquals(0, count(field))
     }
 }
