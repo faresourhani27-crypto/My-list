@@ -1,6 +1,14 @@
 package app.mylist.ui
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -97,6 +105,44 @@ class ListScreenTest {
         // Turning the switch off hides them again.
         showFinished()
         assertTrue(rule.onAllNodesWithTextCount("Call the dentist") == 0)
+    }
+
+    @Test
+    fun rowsKeepTheirNamesAndActions() {
+        // The list may hold another test's to-dos, so this uses a name no other test does.
+        add("Feed the cat")
+        val row = rule.onNodeWithText("Feed the cat").onParent()
+        val id = row.fetchSemanticsNode().config.getOrElseNullable(SemanticsProperties.TestTag) { null }
+            ?: error("row has no tag")
+        val tick = rule.onNodeWithTag("tick-${id.removePrefix("row-")}")
+        tick.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+        tick.assertContentDescriptionEquals("Tick off: Feed the cat")
+        tick.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+        tick.assertTouchHeightIsEqualTo(48.dp)
+        val labels = row.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
+        assertTrue("Delete action", "Delete" in labels)
+        assertTrue("only the known actions: $labels", labels.all { it in setOf("Move up", "Move down", "Delete") })
+
+        showFinished()
+        tick.performClick()
+        rule.waitForIdle()
+        tick.assertContentDescriptionEquals("Untick: Feed the cat")
+        tick.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+
+        // A finished row can still be swiped away and brought back.
+        rule.onNodeWithText("Feed the cat").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        assertTrue(rule.onAllNodesWithTextCount("Feed the cat") == 0)
+        rule.onNodeWithText("Undo").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Feed the cat").assertIsDisplayed()
+        showFinished()
+
+        // Leave the list as it was: the next screen test may be handed this screen.
+        showFinished()
+        rule.onNodeWithText("Feed the cat").performTouchInput { swipeLeft() }
+        showFinished()
+        rule.waitForIdle()
     }
 
     @Test

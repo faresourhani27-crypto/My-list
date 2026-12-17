@@ -57,8 +57,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.ripple
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import app.mylist.ui.theme.MyListExtraColors
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -230,7 +243,17 @@ fun ListScreen(vm: ListViewModel) {
                 NewTodoButton(onClick = { openSheet(NEW_TODO, "") })
             },
             floatingActionButtonPosition = FabPosition.Center,
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHost = {
+                SnackbarHost(snackbar) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(18.dp),
+                        containerColor = MaterialTheme.colorScheme.inverseSurface,
+                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                        actionColor = MaterialTheme.colorScheme.inversePrimary,
+                    )
+                }
+            },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize()) {
                 if (saveFailed) {
@@ -250,8 +273,8 @@ fun ListScreen(vm: ListViewModel) {
                 }
                 LazyColumn(
                     state = lazyListState,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    // Room at the bottom so the last to-do never hides behind the New to-do button.
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 112.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     if (list.open.isEmpty()) {
@@ -260,7 +283,7 @@ fun ListScreen(vm: ListViewModel) {
                                 stringResource(R.string.all_done),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 16.dp).animateItem(),
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp).animateItem(),
                             )
                         }
                     }
@@ -291,6 +314,7 @@ fun ListScreen(vm: ListViewModel) {
                                             Icon(
                                                 painterResource(R.drawable.ic_drag_handle),
                                                 contentDescription = stringResource(R.string.drag_to_reorder),
+                                                tint = MaterialTheme.colorScheme.outline,
                                             )
                                         }
                                     },
@@ -418,7 +442,7 @@ private fun FinishedHeader(modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 16.dp, bottom = 4.dp, start = 4.dp, end = 4.dp)
+            .padding(top = 24.dp, bottom = 4.dp, start = 20.dp, end = 20.dp)
             .semantics { heading() },
     )
 }
@@ -435,13 +459,13 @@ private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit)
                 contentAlignment = if (towardsEnd) Alignment.CenterStart else Alignment.CenterEnd,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(16.dp))
+                    .background(MyListExtraColors.swipeDelete(isSystemInDarkTheme()))
                     .padding(horizontal = 24.dp),
             ) {
                 Icon(
                     Icons.Default.Delete,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    tint = Color.White,
                 )
             }
         },
@@ -470,55 +494,112 @@ private fun TodoRow(
         if (todo.isFinished) R.string.mark_not_finished else R.string.mark_finished,
         todo.text,
     )
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = elevation),
-        colors = CardDefaults.cardColors(
-            containerColor = if (todo.isFinished) {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            },
-        ),
+    // No card: a plain row on the page, with a hairline under the text, like a paper checklist.
+    // It only lifts (with a shadow) while it is being dragged.
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        shadowElevation = elevation,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                // Built only when a screen reader asks, not on every change to the list.
-                .semantics {
-                    customActions = buildList {
-                        if (onMoveUp != null) add(CustomAccessibilityAction(moveUpLabel) { onMoveUp(); true })
-                        if (onMoveDown != null) add(CustomAccessibilityAction(moveDownLabel) { onMoveDown(); true })
-                        add(CustomAccessibilityAction(deleteLabel) { onDelete(); true })
-                    }
-                }
-                .padding(start = 4.dp, end = 4.dp),
-        ) {
-            Checkbox(
-                checked = todo.isFinished,
-                onCheckedChange = onFinished,
-                modifier = Modifier.semantics { contentDescription = checkboxName },
-            )
-            Text(
-                text = todo.text,
-                style = MaterialTheme.typography.bodyLarge,
-                textDecoration = if (todo.isFinished) TextDecoration.LineThrough else null,
-                color = if (todo.isFinished) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .weight(1f)
-                    .clickable(onClickLabel = stringResource(R.string.edit)) { onEdit() }
-                    .padding(vertical = 16.dp, horizontal = 4.dp),
+                    .fillMaxWidth()
+                    .heightIn(min = 60.dp)
+                    .testTag("row-${todo.id}")
+                    // Built only when a screen reader asks, not on every change to the list.
+                    .semantics {
+                        customActions = buildList {
+                            if (onMoveUp != null) add(CustomAccessibilityAction(moveUpLabel) { onMoveUp(); true })
+                            if (onMoveDown != null) add(CustomAccessibilityAction(moveDownLabel) { onMoveDown(); true })
+                            add(CustomAccessibilityAction(deleteLabel) { onDelete(); true })
+                        }
+                    }
+                    .padding(start = 8.dp, end = 4.dp),
+            ) {
+                // 48dp touch area with the 24dp circle in its middle: the circle sits 20dp in.
+                TickCircle(
+                    checked = todo.isFinished,
+                    onCheckedChange = onFinished,
+                    description = checkboxName,
+                    modifier = Modifier.testTag("tick-${todo.id}"),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = todo.text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (todo.isFinished) FontWeight.Normal else FontWeight.SemiBold,
+                    textDecoration = if (todo.isFinished) TextDecoration.LineThrough else null,
+                    color = if (todo.isFinished) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClickLabel = stringResource(R.string.edit)) { onEdit() }
+                        .padding(vertical = 18.dp),
+                )
+                if (dragHandle != null) {
+                    dragHandle()
+                } else {
+                    Spacer(Modifier.size(16.dp))
+                }
+            }
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(start = 62.dp),
             )
-            if (dragHandle != null) {
-                dragHandle()
-            } else {
-                Spacer(Modifier.size(12.dp))
+        }
+    }
+}
+
+/**
+ * The round tick box: an empty ring, filled with the accent and a tick once the to-do is done.
+ * Screen readers hear a checkbox named after the to-do.
+ */
+@Composable
+private fun TickCircle(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
+    val ring = MaterialTheme.colorScheme.outline
+    val fill = MaterialTheme.colorScheme.primary
+    val tick = MaterialTheme.colorScheme.onPrimary
+    val filled by animateFloatAsState(if (checked) 1f else 0f, tween(180), label = "tick fill")
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(48.dp)
+            .toggleable(
+                value = checked,
+                onValueChange = onCheckedChange,
+                role = Role.Checkbox,
+                interactionSource = null,
+                indication = ripple(bounded = false, radius = 22.dp),
+            )
+            .semantics { contentDescription = description },
+    ) {
+        Canvas(Modifier.size(24.dp)) {
+            val stroke = 2.dp.toPx()
+            val radius = size.minDimension / 2f
+            if (filled < 1f) drawCircle(ring, radius = radius - stroke / 2f, style = Stroke(stroke))
+            if (filled > 0f) {
+                drawCircle(fill, radius = radius * filled)
+                val path = Path().apply {
+                    moveTo(size.width * 0.28f, size.height * 0.52f)
+                    lineTo(size.width * 0.44f, size.height * 0.67f)
+                    lineTo(size.width * 0.73f, size.height * 0.36f)
+                }
+                drawPath(
+                    path,
+                    tick.copy(alpha = filled),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
             }
         }
     }
