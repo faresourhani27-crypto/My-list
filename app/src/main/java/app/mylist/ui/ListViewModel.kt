@@ -64,7 +64,22 @@ class ListViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() = saveNow()
 
-    fun add(text: String) = _list.update { it.add(text) }
+    /** Adds a to-do to a project and returns its id, so the screen can bring it into view. */
+    fun add(text: String, projectId: Long = _list.value.projects.first().id): Long {
+        val id = _list.value.nextId
+        _list.update { it.add(text, projectId) }
+        return id
+    }
+
+    /** Adds a project and returns its id, or null for a blank name. */
+    fun addProject(name: String): Long? {
+        val before = _list.value
+        _list.update { it.addProject(name) }
+        return if (_list.value.projects.size > before.projects.size) before.nextProjectId else null
+    }
+
+    fun renameProject(id: Long, name: String) = _list.update { it.renameProject(id, name) }
+    fun deleteProject(id: Long) = _list.update { it.deleteProject(id) }
     fun edit(id: Long, text: String) = _list.update { it.edit(id, text) }
     fun setFinished(id: Long, finished: Boolean) =
         _list.update { it.setFinished(id, finished, System.currentTimeMillis()) }
