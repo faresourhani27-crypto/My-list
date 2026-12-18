@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Stacking stones": the honey disc grows in, then the three stones drop onto it one by one. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:drawable="@drawable/splash_stones_start">
+    <target android:name="disc">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+            <objectAnimator android:propertyName="scaleX" android:valueFrom="0.86" android:valueTo="1" android:valueType="floatType"
+                android:duration="260" android:startOffset="0" android:interpolator="@interpolator/splash_out" />
+            <objectAnimator android:propertyName="scaleY" android:valueFrom="0.86" android:valueTo="1" android:valueType="floatType"
+                android:duration="260" android:startOffset="0" android:interpolator="@interpolator/splash_out" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="disc_fill">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                android:duration="260" android:startOffset="0" android:interpolator="@interpolator/splash_out" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="bottom">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+            <objectAnimator android:propertyName="translateY" android:valueFrom="-25.5" android:valueTo="0" android:valueType="floatType"
+                android:duration="420" android:startOffset="260" android:interpolator="@interpolator/splash_back" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="bottom_fill">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                android:duration="200" android:startOffset="260" android:interpolator="@interpolator/splash_out" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="bottom_shadow">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0.16" android:valueType="floatType"
+                android:duration="420" android:startOffset="260" android:interpolator="@interpolator/splash_out" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="middle">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+            <objectAnimator android:propertyName="translateY" android:valueFrom="-25.5" android:valueTo="0" android:valueType="floatType"
+                android:duration="420" android:startOffset="430" android:interpolator="@interpolator/splash_back" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="middle_fill">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                android:duration="200" android:startOffset="430" android:interpolator="@interpolator/splash_out" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="middle_shadow">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0.16" android:valueType="floatType"
+                android:duration="420" android:startOffset="430" android:interpolator="@interpolator/splash_out" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="top">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+            <objectAnimator android:propertyName="translateY" android:valueFrom="-25.5" android:valueTo="0" android:valueType="floatType"
+                android:duration="420" android:startOffset="600" android:interpolator="@interpolator/splash_back" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="top_fill">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType"
+                android:duration="200" android:startOffset="600" android:interpolator="@interpolator/splash_out" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="top_shadow">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0.16" android:valueType="floatType"
+                android:duration="420" android:startOffset="600" android:interpolator="@interpolator/splash_out" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

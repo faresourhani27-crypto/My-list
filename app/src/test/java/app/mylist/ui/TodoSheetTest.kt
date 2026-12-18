@@ -34,7 +34,7 @@ class TodoSheetTest {
     fun eachNewSheetStartsEmptyAndBackClosesIt() {
         rule.onNodeWithContentDescription("Add a to-do").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("New to-do").assertIsDisplayed()
+        rule.onNodeWithText("New to-do in Personal").assertIsDisplayed()
         rule.onNodeWithText("Add").assertIsDisplayed()
         assertEquals("no Cancel button", 0, count("Cancel"))
         assertEquals("nothing to delete yet", 0, count("Delete"))
@@ -45,7 +45,7 @@ class TodoSheetTest {
 
         rule.onNodeWithContentDescription("Add a to-do").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("New to-do").assertIsDisplayed()
+        rule.onNodeWithText("New to-do in Personal").assertIsDisplayed()
         assertEquals("starts empty", 0, count("Half typed"))
 
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }

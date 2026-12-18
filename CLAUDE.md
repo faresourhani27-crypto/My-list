@@ -15,9 +15,18 @@ product names, and never use them in the app. Work from the owner's own descript
 - To-dos stay on the phone only: no account, no server, no internet permission.
 - Features: add, edit (tap the text), tick off, delete (swipe or edit sheet) with Undo, drag to
   reorder (handle or long-press), Move up/down accessibility actions.
-- **Finished to-dos are hidden.** Nothing shows where they were (no section, no counter). The ⋮
-  menu has "Show finished tasks". They start hidden again each time the app opens
+- **Done to-dos are hidden.** Nothing shows where they were. The ⋮ menu has "Show done tasks"
+  (then a "Done · N" section). They start hidden again each time the app opens
   (`rememberSaveable`, not saved to disk).
+- **Features (1.4)**, from the preview the owner approved: projects (chip row with counts under the
+  title, count line shown once, tap the current chip or hold any chip to rename/delete, New project
+  in ⋮, no Edit button, no repeated project heading; every to-do has a `projectId`, old files load
+  into "Personal"); the Burst when ticking (pop, amber sparks, strike line, then the row leaves:
+  timed at screen level on the frame clock, `BURST_MS`); the "Hologram" tick sound (UI SFX
+  `scifi/check.ogg`, CC0, `res/raw/done_hologram.ogg`, played by `DoneSound` via SoundPool); the
+  "Stacking stones" opening screen (SplashScreen API, AVD in `drawable/splash_stacking_stones.xml`,
+  still icon before Android 12); after adding while scrolled down, the list glides to the top and
+  the new row (already holding its place) fades in once it stops.
 - App name "My List", package `app.mylist`.
 - **Look (1.3)**: fixed colours on every Android version, cream and amber in light mode, warm dark
   in dark mode. **Never** wallpaper (dynamic) colours and no green: the owner turned that down.
@@ -36,6 +45,7 @@ product names, and never use them in the app. Work from the owner's own descript
 - `ui/ListViewModel.kt`: holds the list, saves each change 0.4 s after the list goes still (a drag
   makes many moves), and at once when the app goes to the background (`MainActivity.onStop`).
   Remembers the last delete for Undo.
+- `MainActivity.kt`: opening screen and the done sound (`DoneSound.kt`).
 - `ui/ListScreen.kt`: the whole screen. The add/edit sheet is drawn in the app's own window on top
   of the keyboard, not as a `ModalBottomSheet` (a new window each time felt slow).
   `ui/theme/Theme.kt`: the two fixed colour schemes; `ui/theme/Type.kt`: Nunito sizes.
