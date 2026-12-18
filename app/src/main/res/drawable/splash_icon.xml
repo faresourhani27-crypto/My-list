@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The opening screen's Calm Stones mark: a honey disc with three stones on it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp" android:height="288dp" android:viewportWidth="288" android:viewportHeight="288">
+    <group android:name="disc" android:pivotX="144" android:pivotY="144">
+        <path android:name="disc_fill" android:fillAlpha="1"
+            android:pathData="M48,144 A96,96 0 1,1 240,144 A96,96 0 1,1 48,144Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="144" android:startY="48" android:endX="144" android:endY="240"
+                    android:startColor="#FFD873" android:endColor="#F2AE3A" />
+            </aapt:attr>
+        </path>
+    </group>
+    <group android:name="bottom">
+        <group android:translateX="72.96" android:translateY="72.96" android:scaleX="0.555" android:scaleY="0.555">
+            <group android:translateY="6.8">
+                <path android:name="bottom_shadow" android:fillColor="#8A5A00" android:fillAlpha="0.16" android:pathData="M50.00,183.60 C50.00,165.37 84.92,150.00 128.00,150.00 C171.08,150.00 206.00,165.37 206.00,183.60 C206.00,200.17 176.46,210.00 128.00,210.00 C79.54,210.00 50.00,200.17 50.00,183.60Z" />
+            </group>
+            <path android:name="bottom_fill" android:fillColor="#FFFDF7" android:fillAlpha="1" android:pathData="M50.00,183.60 C50.00,165.37 84.92,150.00 128.00,150.00 C171.08,150.00 206.00,165.37 206.00,183.60 C206.00,200.17 176.46,210.00 128.00,210.00 C79.54,210.00 50.00,200.17 50.00,183.60Z" />
+        </group>
+    </group>
+    <group android:name="middle">
+        <group android:translateX="72.96" android:translateY="72.96" android:scaleX="0.555" android:scaleY="0.555">
+            <group android:translateY="6.8">
+                <path android:name="middle_shadow" android:fillColor="#8A5A00" android:fillAlpha="0.16" android:pathData="M71.00,121.00 C71.00,105.81 93.86,93.00 127.00,93.00 C160.14,93.00 191.00,105.81 191.00,121.00 C191.00,134.81 169.48,143.00 132.20,143.00 C94.92,143.00 71.00,134.81 71.00,121.00Z" />
+            </group>
+            <path android:name="middle_fill" android:fillColor="#FFFDF7" android:fillAlpha="1" android:pathData="M71.00,121.00 C71.00,105.81 93.86,93.00 127.00,93.00 C160.14,93.00 191.00,105.81 191.00,121.00 C191.00,134.81 169.48,143.00 132.20,143.00 C94.92,143.00 71.00,134.81 71.00,121.00Z" />
+        </group>
+    </group>
+    <group android:name="top">
+        <group android:translateX="72.96" android:translateY="72.96" android:scaleX="0.555" android:scaleY="0.555">
+            <group android:translateY="6.8">
+                <path android:name="top_shadow" android:fillColor="#8A5A00" android:fillAlpha="0.16" android:pathData="M86.00,68.40 C86.00,56.25 106.91,46.00 129.00,46.00 C151.09,46.00 166.00,56.25 166.00,68.40 C166.00,79.45 149.95,86.00 125.10,86.00 C100.25,86.00 86.00,79.45 86.00,68.40Z" />
+            </group>
+            <path android:name="top_fill" android:fillColor="#FFFDF7" android:fillAlpha="1" android:pathData="M86.00,68.40 C86.00,56.25 106.91,46.00 129.00,46.00 C151.09,46.00 166.00,56.25 166.00,68.40 C166.00,79.45 149.95,86.00 125.10,86.00 C100.25,86.00 86.00,79.45 86.00,68.40Z" />
+        </group>
+    </group>
+</vector>

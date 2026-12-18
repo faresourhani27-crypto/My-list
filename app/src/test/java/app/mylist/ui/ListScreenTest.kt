@@ -51,8 +51,8 @@ class ListScreenTest {
 
     @Test
     fun addTickOffDeleteUndoAndReorder() {
-        rule.onNodeWithText("Nothing to do").assertIsDisplayed()
-        rule.onNodeWithText("Enjoy the calm, or add a to-do with the button below.").assertIsDisplayed()
+        rule.onNodeWithText("No to-dos in Personal").assertIsDisplayed()
+        rule.onNodeWithText("Tap New to-do to add the first one.").assertIsDisplayed()
 
         add("Water the plants")
         add("Call the dentist")
@@ -66,15 +66,15 @@ class ListScreenTest {
         // The count line under the title only counts open to-dos while finished ones are hidden.
         rule.onNodeWithText("2 to-dos").assertIsDisplayed()
         assertEquals(
-            "no trace of finished to-dos",
+            "no trace of done to-dos",
             0,
-            rule.onAllNodes(hasText("finished", substring = true, ignoreCase = true)).fetchSemanticsNodes().size,
+            rule.onAllNodes(hasText("done", substring = true, ignoreCase = true)).fetchSemanticsNodes().size,
         )
 
         // ...until the person turns finished tasks on from the menu.
         showFinished()
-        rule.onNodeWithText("2 to-dos, 1 finished").assertIsDisplayed()
-        rule.onNodeWithText("Finished").assertIsDisplayed()
+        rule.onNodeWithText("2 to-dos").assertIsDisplayed()
+        rule.onNodeWithText("Done · 1").assertIsDisplayed()
         assertTrue("finished goes below the open ones", top("Call the dentist") > top("Water the plants"))
 
         // Swipe a to-do away, then bring it back.
@@ -153,10 +153,10 @@ class ListScreenTest {
             .assertIsDisplayed()
     }
 
-    /** Flips "Show finished tasks" in the menu. */
+    /** Flips "Show done tasks" in the menu. */
     private fun showFinished() {
         rule.onNodeWithContentDescription("More options").performClick()
-        rule.onNodeWithText("Show finished tasks").performClick()
+        rule.onNodeWithText("Show done tasks").performClick()
         rule.waitForIdle()
     }
 

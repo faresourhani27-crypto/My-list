@@ -1,6 +1,7 @@
 package app.mylist
 
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.AnimatedVectorDrawable
 import android.graphics.drawable.ColorDrawable
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
@@ -24,5 +25,13 @@ class IconTest {
         // The old icon had a plain green colour behind it; Calm Stones has a honey gradient.
         assertFalse("background is the gradient, not a flat colour", icon.background is ColorDrawable)
         assertNotNull("one-colour layer for themed icons", icon.monochrome)
+    }
+
+    @Test
+    fun openingScreenStonesStack() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val stones = context.getDrawable(R.drawable.splash_stacking_stones)
+        assertTrue("animated stones", stones is AnimatedVectorDrawable)
+        assertNotNull("still stones for Android 11 and older", context.getDrawable(R.drawable.splash_icon))
     }
 }

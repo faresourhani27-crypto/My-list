@@ -4,10 +4,15 @@ A simple to-do list for Android phones. Everything stays on your phone: no accou
 
 ## What it does
 
-- **Add** a to-do with the **New to-do** button at the bottom.
-- **Tick it off** with its round tick box and it disappears from your list. To see finished to-dos,
-  turn on **Show finished tasks** in the **⋮** menu. They start hidden again each time you open the
-  app. Untick one to bring it back to the top of your list.
+- **Add** a to-do with the **New to-do** button at the bottom. If you had scrolled down, the list
+  glides back up and the new to-do fades in at the top.
+- **Projects**: the row under the title holds your projects (Personal to start with), each with
+  the number of to-dos left in it. Tap one to switch. Tap the current project, or press and hold
+  any project, to rename or delete it. **New project** is in the **⋮** menu.
+- **Tick it off** with its round tick box: a short sci-fi tick plays, amber sparks burst from the
+  circle, a line strikes the to-do through, and it leaves the list. To see done to-dos, turn on
+  **Show done tasks** in the **⋮** menu. They start hidden again each time you open the app.
+  Untick one to bring it back to the top of its project.
 - **Edit** a to-do by tapping its text.
 - **Delete** a to-do by swiping it left or right, or from its edit sheet. **Undo** brings it back
   to where it was.
@@ -15,7 +20,9 @@ A simple to-do list for Android phones. Everything stays on your phone: no accou
   dragging it. Screen reader users get **Move up** and **Move down** actions.
 - Light and dark mode: cream and amber by day, warm dark colours at night. The colours are the
   same on every phone (they don't follow the wallpaper). Text is set in Nunito.
-- The count under the title shows how many to-dos are left.
+- The count under the projects shows how many to-dos are left in the current one.
+- Opening the app shows the Calm Stones stones stacking up (Android 12 and newer; older phones
+  show them still).
 
 Your list is saved in the app's private storage after every change. Android's own phone backup may
 keep it, so it can come back after a reinstall or on a new phone.
@@ -60,4 +67,6 @@ Drag-to-reorder uses [Reorderable](https://github.com/Calvin-LL/Reorderable) (Ap
 is [Nunito](https://github.com/googlefonts/nunito) by The Nunito Project Authors, under the SIL Open
 Font License 1.1 (`licences/nunito-OFL.txt`); the app bundles fixed-weight copies made from its
 variable font. The app icon (Calm Stones, files in `design/logo/`) and drag-handle icon were drawn
-for this app; other icons are Material icons from Compose.
+for this app; other icons are Material icons from Compose. The tick sound is `scifi/check` from
+[UI SFX](https://github.com/romainsimon/uisfx) by Yuki Capital, dedicated to the public domain
+under CC0 1.0 (`licences/uisfx-sounds-CC0.txt`).
